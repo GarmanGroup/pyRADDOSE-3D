@@ -30,7 +30,7 @@ from pyraddose_3d.backend.montecarlo.geometry import (
     voxel_indices,
 )
 from pyraddose_3d.backend.montecarlo.gos_transport import gos_medium
-from pyraddose_3d.backend.montecarlo.simple import simulate_simple
+from pyraddose_3d.backend.montecarlo.simple import photons_per_batch, simulate_simple
 from pyraddose_3d.backend.montecarlo.transport import new_directions
 from pyraddose_3d.models.experiment import Experiment
 from pyraddose_3d.solve import monte_carlo, monte_carlo_setup
@@ -332,14 +332,40 @@ def test_a_run_with_numpys_draws_follows_numpys(device: str, case: str) -> None:
 
 
 @pytest.mark.parametrize("device", DEVICES)
-def test_a_seed_repeats_on_a_device(device: str) -> None:
-    setup = _setup("160-gos-baseline", photons=3000)
+@pytest.mark.parametrize(
+    "case",
+    ["148-montecarlo-surrounding", "160-gos-baseline", "182-xfel-pink"],
+)
+def test_a_seed_repeats_on_a_device(device: str, case: str) -> None:
+    """To the last bit, a GPU's tallies too: torch sorts an ``index_put_``'s
+    indices before it adds them."""
+    setup = _setup(case, photons=3000)
     first = simulate_simple(setup, ops.TorchRandom(5, device))
     second = simulate_simple(setup, ops.TorchRandom(5, device))
     for a, b in zip(first, second, strict=True):
-        # The same electrons; a GPU sums their tallies in no fixed order.
-        assert _fields(b) == pytest.approx(_fields(a), rel=1e-12, nan_ok=True)
+        ours, theirs = _fields(a), _fields(b)
+        assert ours.keys() == theirs.keys()
+        for name, value in ours.items():
+            both_nan = math.isnan(theirs[name]) and math.isnan(value)
+            assert theirs[name] == value or both_nan, name
     assert first[0].diagnostics["electrons"] > 0
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_only_torchs_own_draws_on_a_gpu_take_larger_batches(device: str) -> None:
+    """NumPy's draws, mirrored, keep NumPy's batches, so as to follow its run."""
+    numpy_rng = np.random.default_rng(1)
+    assert photons_per_batch(numpy_rng, np) == 250_000
+    mirrored = ops.MirroredRandom(numpy_rng, device)
+    assert photons_per_batch(mirrored, mirrored.xp) == 250_000
+    own = ops.TorchRandom(1, device)
+    batch = photons_per_batch(own, own.xp)
+    if own.xp.device.type == "cuda":
+        assert batch >= 250_000 and batch % 250_000 == 0
+        memory = torch.cuda.get_device_properties(own.xp.device).total_memory
+        assert batch * 1024 <= memory // 4
+    else:
+        assert batch == 250_000
 
 
 def test_monte_carlo_runs_on_a_device() -> None:

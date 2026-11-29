@@ -14,9 +14,11 @@ copied there once (:func:`on`), and its tallies come back to NumPy at the
 end, to be processed as NumPy's are (:func:`to_numpy`).
 
 The two paths agree to the last bit or so in each operation, not in a run:
-torch's draws are not NumPy's, its transcendental functions round
-differently, and on a GPU its tallies add in no fixed order. A run on a
-device is compared with RADDOSE-3D's statistically, as NumPy's is.
+torch's draws are not NumPy's, and its transcendental functions round
+differently. A run on a device is compared with RADDOSE-3D's statistically,
+as NumPy's is, and is repeated by its seed to the last bit on the same
+device: torch sorts an ``index_put_``'s indices before it adds, on a GPU
+too, so the tallies add in the same order every time.
 :class:`MirroredRandom` puts NumPy's draws on the device, so that a run
 there can be followed alongside one on NumPy.
 
@@ -468,13 +470,17 @@ class TorchRandom:
     """Uniform draws and permutations from torch's generator, on a device.
 
     Seeded as NumPy's would be from the experiment's seed; the draws are not
-    NumPy's, but the same seed on the same device gives the same run -- on a
-    GPU, to the last bits of its tallies, which it adds in no fixed order.
+    NumPy's, but the same seed on the same device gives the same run, to the
+    last bit.
     """
 
     #: A cascade's transitions are drawn for all its vacancies at once, not
     #: group by group as NumPy's are: one draw, not one a group.
     draws_in_groups = False
+    #: On a GPU, photons are taken as many at a time as its memory holds, not
+    #: in NumPy's batches: a pass costs it about as much for a few electrons
+    #: as for many.
+    fills_device = True
 
     def __init__(self, seed: int | None, device: str) -> None:
         import torch

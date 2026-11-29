@@ -79,6 +79,9 @@ __all__ = ["SimpleRun", "SimpleSetup", "Surrounding", "simulate_simple"]
 
 #: Photons per batch.
 _BATCH = 250_000
+#: Bytes a photon takes at most on a GPU, in a batch of millions: measured,
+#: 360 for case 140 to 1,310 for case 152's cylinder in a surrounding.
+_BYTES_PER_PHOTON = 1024
 #: A material's photon coefficients at every energy of a pink beam are
 #: computed once, not every batch, if they take no more than this, bytes.
 _SPECTRUM_BYTES = 2**30
@@ -747,6 +750,22 @@ class _Spectrum:
         return coefficients
 
 
+def photons_per_batch(rng: Any, xp: Any) -> int:
+    """250,000 photons a batch, or on a GPU as many as its memory holds.
+
+    A pass of the electrons costs a GPU about as much for a few as for many:
+    case 140's 14 million photons took it 93 s in batches of 250,000, and
+    2.3 s in one. A quarter of the GPU's memory is used, at
+    :data:`_BYTES_PER_PHOTON`: its total memory, not what is free, so that a
+    seed repeats a run on the same model of GPU. NumPy's draws mirrored on a
+    device keep NumPy's batches, so as to follow NumPy's run.
+    """
+    if not getattr(rng, "fills_device", False) or xp.device.type != "cuda":
+        return _BATCH
+    memory = int(xp.torch.cuda.get_device_properties(xp.device).total_memory)
+    return max(_BATCH, memory // 4 // _BYTES_PER_PHOTON // _BATCH * _BATCH)
+
+
 def simulate_simple(setup: SimpleSetup, rng: np.random.Generator) -> list[SimpleRun]:
     """Run ``Runs`` simple Monte Carlo runs.
 
@@ -824,8 +843,9 @@ def _simulate(setup: SimpleSetup, rng: np.random.Generator, xp: Any) -> list[Sim
     orders: dict[int, np.ndarray] | None = (
         {} if setup.xfel and setup.energies is not None else None
     )
-    for first in range(0, total, _BATCH):
-        index = xp.arange(first, min(first + _BATCH, total))
+    batch = photons_per_batch(rng, xp)
+    for first in range(0, total, batch):
+        index = xp.arange(first, min(first + batch, total))
         run = index // photons
         in_run = index % photons
         placement = _placements(setup, in_run)
