@@ -13,3 +13,9 @@ authors = [{ name = "Josh Dickerson", email = "jdickerson@berkeley.edu" }]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyraddose_3d_elsepa"]
+# Metadata 2.4, as the core's: twine 6.2, which build-and-inspect-python-package
+# checks with, rejects hatchling's 2.5.
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.sdist]
+core-metadata-version = "2.4"
