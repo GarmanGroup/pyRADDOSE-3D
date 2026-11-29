@@ -24,6 +24,9 @@ core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.sdist]
 core-metadata-version = "2.4"
+# The ELSEPA tables ship as a package of their own, pyraddose-3d-elsepa: the
+# core's sdist would otherwise carry their 25 MB as well.
+exclude = ["packages"]
 
 # https://peps.python.org/pep-0621/
 [project]
@@ -235,6 +238,8 @@ source = ["pyraddose_3d"]
 ignore = [
     ".pre-commit-config.yaml",
     ".ruff_cache/**/*",
+    # The ELSEPA tables' own package, built and released apart from the core.
+    "packages/**/*",
     # Written at build time by hatch-vcs, so in every sdist and never in git.
     "src/pyraddose_3d/_version.py",
     "tests/**/*",
