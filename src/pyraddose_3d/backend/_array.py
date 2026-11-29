@@ -68,6 +68,9 @@ def is_torch(x: Any) -> bool:
     bool
         True if ``x`` is a ``torch`` tensor.
     """
+    # A number first: ``torch.compile`` cannot read a built-in type's module.
+    if isinstance(x, bool | int | float | complex):
+        return False
     return type(x).__module__.partition(".")[0] == "torch"
 
 

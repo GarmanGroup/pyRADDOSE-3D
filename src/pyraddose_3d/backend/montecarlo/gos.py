@@ -31,7 +31,7 @@ import numpy as np
 from pyraddose_3d.backend.beam import KEV_TO_JOULES
 from pyraddose_3d.backend.microed import distant_integrals, inelastic_shells
 from pyraddose_3d.backend.montecarlo import tables
-from pyraddose_3d.backend.montecarlo.ops import namespace, on
+from pyraddose_3d.backend.montecarlo.ops import fused, namespace, on
 
 if TYPE_CHECKING:
     from pyraddose_3d.backend.microed import ElectronMaterial
@@ -85,22 +85,9 @@ class ShellTable:
     energies: np.ndarray
     values: np.ndarray
 
-    def _bracket(self, energy: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Each energy's grid points either side, and how far it lies between."""
-        xp = namespace(energy)
-        energy = xp.asarray(energy, dtype=float)
-        upper = xp.clip(
-            xp.searchsorted(self.energies, energy, side="right"),
-            1,
-            len(self.energies) - 1,
-        )
-        lower = upper - 1
-        e0, e1 = self.energies[lower], self.energies[upper]
-        return lower, upper, (energy - e0) / (e1 - e0)
-
     def at(self, energy: np.ndarray) -> np.ndarray:
         """Linearly between grid points: ``(len(energy), elements, rows, 4)``."""
-        lower, upper, weight = self._bracket(energy)
+        lower, upper, weight = _bracket(self.energies, energy)
         return self.values[lower] + weight[:, None, None, None] * (
             self.values[upper] - self.values[lower]
         )
@@ -109,20 +96,56 @@ class ShellTable:
         self, energy: np.ndarray, element: np.ndarray, row: np.ndarray
     ) -> np.ndarray:
         """One row per energy, ``(len(energy), 4)``: :meth:`at`'s, read alone."""
-        lower, upper, weight = self._bracket(energy)
-        below = self.values[lower, element, row]
-        return below + weight[:, None] * (self.values[upper, element, row] - below)
+        return _rows(self.energies, self.values, energy, element, row)
 
     def column(self, energy: np.ndarray, row: np.ndarray, column: int) -> np.ndarray:
         """One column of each element's row ``row[element]``, at each energy.
 
         ``(len(energy), elements)``: :meth:`at`'s, read alone.
         """
-        lower, upper, weight = self._bracket(energy)
-        element = namespace(energy).arange(len(row))
-        below = self.values[lower[:, None], element, row, column]
-        above = self.values[upper[:, None], element, row, column]
-        return below + weight[:, None] * (above - below)
+        return _column(self.energies, self.values, energy, row, column)
+
+
+def _bracket(
+    energies: np.ndarray, energy: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each energy's grid points either side, and how far it lies between."""
+    xp = namespace(energy)
+    energy = xp.asarray(energy, dtype=float)
+    upper = xp.clip(
+        xp.searchsorted(energies, energy, side="right"), 1, len(energies) - 1
+    )
+    lower = upper - 1
+    e0, e1 = energies[lower], energies[upper]
+    return lower, upper, (energy - e0) / (e1 - e0)
+
+
+@fused
+def _rows(
+    energies: np.ndarray,
+    values: np.ndarray,
+    energy: np.ndarray,
+    element: np.ndarray,
+    row: np.ndarray,
+) -> np.ndarray:
+    lower, upper, weight = _bracket(energies, energy)
+    below = values[lower, element, row]
+    return below + weight[:, None] * (values[upper, element, row] - below)
+
+
+@fused
+def _column(
+    energies: np.ndarray,
+    values: np.ndarray,
+    energy: np.ndarray,
+    row: np.ndarray,
+    column: int,
+) -> np.ndarray:
+    lower, upper, weight = _bracket(energies, energy)
+    element = namespace(energy).arange(len(row))
+    below = values[lower[:, None], element, row, column]
+    above = values[upper[:, None], element, row, column]
+    return below + weight[:, None] * (above - below)
 
 
 def _edges(material: ElectronMaterial) -> list[float]:
@@ -270,7 +293,16 @@ def bethe_shells(material: ElectronMaterial, energy: np.ndarray) -> np.ndarray:
     """
     xp = namespace(energy)
     energy = xp.asarray(energy, dtype=float)
-    each = on(xp, _bethe_shells(material))
+    return _bethe_shells_at(
+        on(xp, _bethe_shells(material)), energy, len(material.atoms)
+    )
+
+
+@fused
+def _bethe_shells_at(
+    each: _BetheShells, energy: np.ndarray, elements: int
+) -> np.ndarray:
+    xp = namespace(energy)
     lo, hi = each.low.T, each.high.T
     vo = energy * KEV_TO_JOULES
     beta_squared = 1 - xp.power(_MC2 / (vo + _MC2), 2)
@@ -307,7 +339,7 @@ def bethe_shells(material: ElectronMaterial, energy: np.ndarray) -> np.ndarray:
         )
         above_16 = pwba * (u / (u + hi[0]))
     sigma = xp.where(u < 16, below_16, above_16)
-    result = xp.zeros((len(energy), len(material.atoms), 9))
+    result = xp.zeros((len(energy), elements, 9))
     result[:, each.element, each.shell] = xp.where(u >= 1, sigma * each.per_volume, 0.0)
     return result
 
@@ -404,26 +436,36 @@ def sample_k(
     for _ in range(_SAMPLE_K_TRIES):
         if not len(pending):
             break
-        ap, kcp = a[pending], kc[pending]
-        zeta = rng.random(len(pending)) * (1.0 + 5.0 * ap * kcp / 2.0)
-        with xp.errstate(divide="ignore", invalid="ignore"):
-            trial = xp.where(
-                zeta < 1,
-                kcp / (1 - zeta * (1 - 2 * kcp)),
-                kcp + (zeta - 1) * (1 - 2 * kcp) / (5 * ap * kcp),
-            )
-            pdf = (
-                xp.power(trial, -2.0)
-                + xp.power(1 - trial, -2.0)
-                - 1 / (trial * (1 - trial))
-                + ap * (1 + 1 / (trial * (1 - trial)))
-            ) * ((trial - kcp >= 0) & (0.5 - trial >= 0))
-            accept = rng.random(len(pending)) * (1 + 5 * ap * xp.power(trial, 2)) < (
-                xp.power(trial, 2) * pdf
-            )
+        draw = rng.random(len(pending))
+        trial, accept = _k_trial(
+            a[pending], kc[pending], draw, rng.random(len(pending))
+        )
         k[pending] = trial
         pending = pending[~accept]
     return k
+
+
+@fused
+def _k_trial(
+    ap: np.ndarray, kcp: np.ndarray, draw: np.ndarray, test: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """A trial k for each, and whether it is accepted, from two draws."""
+    xp = namespace(ap)
+    zeta = draw * (1.0 + 5.0 * ap * kcp / 2.0)
+    with xp.errstate(divide="ignore", invalid="ignore"):
+        trial = xp.where(
+            zeta < 1,
+            kcp / (1 - zeta * (1 - 2 * kcp)),
+            kcp + (zeta - 1) * (1 - 2 * kcp) / (5 * ap * kcp),
+        )
+        pdf = (
+            xp.power(trial, -2.0)
+            + xp.power(1 - trial, -2.0)
+            - 1 / (trial * (1 - trial))
+            + ap * (1 + 1 / (trial * (1 - trial)))
+        ) * ((trial - kcp >= 0) & (0.5 - trial >= 0))
+        accept = test * (1 + 5 * ap * xp.power(trial, 2)) < (xp.power(trial, 2) * pdf)
+    return trial, accept
 
 
 def primary_angle_distant(

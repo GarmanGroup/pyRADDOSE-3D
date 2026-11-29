@@ -368,6 +368,93 @@ def test_only_torchs_own_draws_on_a_gpu_take_larger_batches(device: str) -> None
         assert batch == 250_000
 
 
+@pytest.mark.parametrize("device", DEVICES)
+def test_only_torchs_own_draws_on_a_gpu_fuse(device: str, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    own, mirrored = ops.TorchRandom(1, device), ops.MirroredRandom(None, device)
+    on_gpu = own.xp.device.type == "cuda"
+    with ops.fusing(np.random.default_rng(1), np):
+        assert not ops._FUSING.get()
+    with ops.fusing(mirrored, mirrored.xp):
+        assert not ops._FUSING.get()
+    with ops.fusing(own, own.xp):
+        assert ops._FUSING.get() == on_gpu
+    monkeypatch.setenv("PYRADDOSE_MC_FUSE", "0")
+    with ops.fusing(own, own.xp):
+        assert not ops._FUSING.get()
+    assert not ops._FUSING.get()
+
+
+def test_a_compiler_that_fails_leaves_a_function_unfused(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    def broken(function, **options):  # type: ignore[no-untyped-def]
+        def call(*args):  # type: ignore[no-untyped-def]
+            raise RuntimeError("no compiler here")
+
+        return call
+
+    monkeypatch.setattr(torch, "compile", broken)
+    doubled = ops.fused(lambda x: x * 2)
+    x = torch.arange(4.0)
+    token = ops._FUSING.set(True)
+    try:
+        with pytest.warns(RuntimeWarning, match="runs unfused.*no compiler here"):
+            assert doubled(x).tolist() == [0.0, 2.0, 4.0, 6.0]
+        assert doubled(x).tolist() == [0.0, 2.0, 4.0, 6.0]  # and says so once
+    finally:
+        ops._FUSING.reset(token)
+    # Not fusing, or NumPy's arrays: the function itself.
+    assert doubled(np.arange(3)).tolist() == [0, 2, 4]
+
+
+@pytest.mark.skipif(
+    "cuda" not in DEVICES, reason="fusing is for a GPU: PYRADDOSE_TEST_DEVICE=cuda"
+)
+def test_the_fused_kernels_agree_with_themselves_unfused(cylinder) -> None:  # type: ignore[no-untyped-def]
+    """Compiled, to the last bits: the compiler may fuse a product and a sum."""
+    xp = ops.torch_namespace("cuda")
+    rng = np.random.default_rng(3)
+    n = 4000
+    points = xp.asarray((rng.random((n, 3)) - 0.5) * 20000)
+    direction = xp.asarray(
+        new_directions(
+            np.tile([0.0, 0.0, 1.0], (n, 1)), rng.random(n) * 3, rng.random(n) * 6
+        )
+    )
+    placement = Placement(xp.asarray(rng.random(n)), xp.asarray(rng.random((n, 3))))
+    energy = xp.asarray(rng.random(n) * 20 + 0.05)
+    medium = gos_medium(cylinder.material, 20.0)
+    checks = {
+        "inside": lambda: inside(cylinder.mesh, points, placement),
+        "exit_distance": lambda: exit_distance(
+            cylinder.mesh, points, direction, placement
+        ),
+        "entry_depth": lambda: entry_depth(
+            cylinder.mesh, points[:, 0], points[:, 1], placement
+        ),
+        "voxel_indices": lambda: voxel_indices(points, placement, np.zeros(3), 0.5),
+        "new_directions": lambda: new_directions(direction, energy / 7, energy / 3),
+        "stopping_power": lambda: material.stopping_power(cylinder.material, energy),
+        "bethe_shells": lambda: gos.bethe_shells(cylinder.material, energy),
+        "gos column": lambda: ops.on(xp, medium).table.column(
+            energy, ops.on(xp, medium).inner, 3
+        ),
+    }
+    # As a run fuses them: in float64, torch's default only within a run.
+    with ops.float64_by_default(xp):
+        for name, check in checks.items():
+            unfused = check()
+            token = ops._FUSING.set(True)
+            try:
+                got = check()
+            finally:
+                ops._FUSING.reset(token)
+            if unfused.dtype == torch.bool or unfused.dtype == torch.int64:
+                assert torch.equal(got, unfused), name
+            else:
+                torch.testing.assert_close(
+                    got, unfused, rtol=1e-12, atol=1e-12, equal_nan=True, msg=name
+                )
+
+
 def test_monte_carlo_runs_on_a_device() -> None:
     base = Experiment.from_yaml(f"{CASES}/180-xfel-baseline/config.yaml")
     simulation = base.crystal.simulation.model_copy(update={"photons": 3000, "runs": 1})

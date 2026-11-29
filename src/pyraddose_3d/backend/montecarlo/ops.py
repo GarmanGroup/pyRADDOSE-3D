@@ -28,23 +28,28 @@ Nothing here imports :mod:`torch` until a device is asked for.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import dataclasses
 import functools
 import math
-from typing import TYPE_CHECKING, Any
+import os
+import warnings
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 
 from pyraddose_3d.backend._array import is_torch
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 __all__ = [
     "MirroredRandom",
     "TorchNamespace",
     "TorchRandom",
     "float64_by_default",
+    "fused",
+    "fusing",
     "namespace",
     "ndtri",
     "on",
@@ -67,17 +72,26 @@ def random_namespace(rng: Any) -> Any:
     return getattr(rng, "xp", np)
 
 
-@functools.cache
+#: Namespaces by device name: a plain dictionary, which ``torch.compile`` can
+#: read, where a ``functools.cache`` would break its graph.
+_NAMESPACES: dict[str, TorchNamespace] = {}
+
+
 def torch_namespace(device: str) -> TorchNamespace:
     """The namespace for ``device``, one for each: ``"cuda"`` is the current one."""
+    found = _NAMESPACES.get(device)
+    if found is not None:
+        return found
     import torch
 
     place = torch.device(device)
     if place.type == "cuda" and place.index is None:
         place = torch.device("cuda", torch.cuda.current_device())
-    if str(place) != device:
-        return torch_namespace(str(place))
-    return TorchNamespace(place)
+    made = (
+        torch_namespace(str(place)) if str(place) != device else TorchNamespace(place)
+    )
+    _NAMESPACES[device] = made
+    return made
 
 
 def to_numpy(x: Any) -> Any:
@@ -117,6 +131,75 @@ def float64_by_default(xp: Any) -> Iterator[None]:
             yield
     finally:
         torch.set_default_dtype(before)
+
+
+#: Whether :func:`fused` functions are compiled: in a run :func:`fusing` set.
+_FUSING: contextvars.ContextVar[bool] = contextvars.ContextVar("fusing", default=False)
+
+_F = TypeVar("_F", bound="Callable[..., Any]")
+
+
+@contextlib.contextmanager
+def fusing(rng: Any, xp: Any) -> Iterator[None]:
+    """Compile :func:`fused` functions in a run with torch's own draws on a GPU.
+
+    Not on NumPy, nor on torch's CPU, nor with NumPy's draws mirrored on a
+    device, whose run must follow NumPy's; nor where the environment sets
+    ``PYRADDOSE_MC_FUSE=0``.
+    """
+    on_gpu = getattr(rng, "fills_device", False) and xp.device.type == "cuda"
+    allowed = os.environ.get("PYRADDOSE_MC_FUSE", "1") != "0"
+    token = _FUSING.set(bool(on_gpu) and allowed)
+    try:
+        yield
+    finally:
+        _FUSING.reset(token)
+
+
+def fused(function: _F) -> _F:
+    """``function``, run by ``torch.compile`` in a run that fuses.
+
+    A GPU spends a pass of a few thousand electrons launching kernels, one an
+    operation, each of a few microseconds; compiled, a function's elementwise
+    operations become one kernel or a few. ``function`` must take arrays,
+    numbers and dataclasses of arrays only, return arrays, and change none
+    of them; and add nothing up with ``add.at``, which compiled would add in
+    no fixed order. Elsewhere -- for NumPy's arrays, such as a table built
+    before it is moved, and for arrays of fewer than two rows, which
+    ``torch.compile`` would compile again for -- ``function`` itself is
+    called: compiled, it agrees with itself to the last bit or so, as
+    torch's own functions do with NumPy's. Where the compiler fails, it
+    says so once and ``function`` is called from then on.
+    """
+    compiled: list[Any] = []
+
+    @functools.wraps(function)
+    def call(*args: Any) -> Any:
+        tensors = [a for a in args if is_torch(a)]
+        if (
+            not _FUSING.get()
+            or not tensors
+            or any(a.ndim and a.shape[0] < 2 for a in tensors)
+            or compiled == [None]
+        ):
+            return function(*args)
+        try:
+            if not compiled:
+                import torch
+
+                compiled.append(torch.compile(function, dynamic=True))
+            return compiled[0](*args)
+        except Exception as error:
+            warnings.warn(
+                f"{function.__qualname__} could not be compiled, and runs "
+                f"unfused: {type(error).__name__}: {error}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            compiled[:] = [None]
+            return function(*args)
+
+    return call  # type: ignore[return-value]
 
 
 #: Copies on devices: (id, device) -> (the original, its copy). Keeping the

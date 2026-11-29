@@ -69,7 +69,12 @@ from pyraddose_3d.backend.montecarlo.material import (
     elastic_mean_free_path,
     stopping_power,
 )
-from pyraddose_3d.backend.montecarlo.ops import namespace, on, random_namespace
+from pyraddose_3d.backend.montecarlo.ops import (
+    fused,
+    namespace,
+    on,
+    random_namespace,
+)
 from pyraddose_3d.backend.montecarlo.photons import (
     isotropic_directions,
     stacked_shells,
@@ -289,6 +294,7 @@ def gos_medium(material: ElectronMaterial, highest: float) -> GOSMedium:
     )
 
 
+@fused
 def _first_above(cumulative: np.ndarray, uniform: np.ndarray) -> np.ndarray:
     """The first column whose running chance exceeds the draw, -1 if none."""
     xp = namespace(uniform)

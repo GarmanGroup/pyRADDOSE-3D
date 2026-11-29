@@ -42,7 +42,7 @@ from pyraddose_3d.backend.montecarlo.material import (
     elastic_mean_free_path,
     stopping_power,
 )
-from pyraddose_3d.backend.montecarlo.ops import namespace, random_namespace
+from pyraddose_3d.backend.montecarlo.ops import fused, namespace, random_namespace
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -82,6 +82,7 @@ class Media:
     boxes: Sequence[Mesh] = ()
 
 
+@fused
 def new_directions(
     direction: np.ndarray, theta: np.ndarray, phi: np.ndarray
 ) -> np.ndarray:

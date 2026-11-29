@@ -41,7 +41,9 @@ OUTPUT_PREFIX = "output-"
 # electrons: None for NumPy on the CPU, or a PyTorch device such as "cuda" to
 # run them on a GPU, which needs PyTorch installed (the torch extra). A GPU's
 # random numbers are not NumPy's, so the same seed gives a different, equally
-# likely run.
+# likely run. The first run on a GPU compiles its kernels, which takes some
+# seconds; after that a simple Monte Carlo case runs 10 to 100 times as fast
+# as on the CPU, and GOS and XFEL several times as fast unless they are small.
 MC_DEVICE = None
 
 # Whether to write the per-image files -- VoxelDose.csv, VoxelFluences.csv,

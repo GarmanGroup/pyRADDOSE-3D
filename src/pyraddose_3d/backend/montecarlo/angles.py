@@ -22,7 +22,7 @@ from importlib import resources
 
 import numpy as np
 
-from pyraddose_3d.backend.montecarlo.ops import namespace, on
+from pyraddose_3d.backend.montecarlo.ops import fused, namespace, on
 
 __all__ = [
     "HIGH_ENERGY_KEV",
@@ -279,14 +279,39 @@ def deflection_angles(
         if (slot < 0).any():
             # The error the missing table gives.
             angular_table(int(z[chosen][slot < 0][0]), high_energy)
-        rows = _nearest_rows(block.energies_kev, energy[chosen])
-        column = _first_reaching(block.cumulative, slot, rows, uniform[chosen])
-        angles[chosen] = block.angles[column]
+        angles[chosen] = _deflections(
+            block.cumulative,
+            block.energies_kev,
+            block.angles,
+            slot,
+            energy[chosen],
+            uniform[chosen],
+            (block.cumulative.shape[-1] - 1).bit_length(),
+        )
     return angles
 
 
+@fused
+def _deflections(
+    cumulative: np.ndarray,
+    energies: np.ndarray,
+    angles: np.ndarray,
+    slot: np.ndarray,
+    energy: np.ndarray,
+    uniform: np.ndarray,
+    passes: int,
+) -> np.ndarray:
+    """Each electron's angle, from its element's block at the nearest energy."""
+    rows = _nearest_rows(energies, energy)
+    return angles[_first_reaching(cumulative, slot, rows, uniform, passes)]
+
+
 def _first_reaching(
-    cumulative: np.ndarray, slot: np.ndarray, rows: np.ndarray, uniform: np.ndarray
+    cumulative: np.ndarray,
+    slot: np.ndarray,
+    rows: np.ndarray,
+    uniform: np.ndarray,
+    passes: int | None = None,
 ) -> np.ndarray:
     """In each chosen row, the first column whose value is at least ``uniform``.
 
@@ -294,9 +319,10 @@ def _first_reaching(
     for 606 columns. A search that has closed stays put.
     """
     xp = namespace(uniform)
+    last = cumulative.shape[-1] - 1
     low = xp.zeros(len(rows), dtype=xp.int64)
-    high = xp.full(len(rows), cumulative.shape[-1] - 1, dtype=xp.int64)
-    for _ in range((cumulative.shape[-1] - 1).bit_length()):
+    high = xp.full(len(rows), last, dtype=xp.int64)
+    for _ in range(last.bit_length() if passes is None else passes):
         open_ = low < high
         middle = (low + high) // 2
         reaches = cumulative[slot, rows, middle] >= uniform

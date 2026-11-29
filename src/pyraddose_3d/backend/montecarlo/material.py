@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from pyraddose_3d.backend.beam import KEV_TO_JOULES
-from pyraddose_3d.backend.montecarlo.ops import namespace, on
+from pyraddose_3d.backend.montecarlo.ops import fused, namespace, on
 
 if TYPE_CHECKING:
     from pyraddose_3d.backend.microed import ElectronMaterial
@@ -136,6 +136,12 @@ def stopping_power(material: ElectronMaterial, energy: np.ndarray) -> np.ndarray
     As :func:`pyraddose_3d.backend.microed.stopping_power`, term by term.
     """
     xp = namespace(energy)
+    return _stopping_power(on(xp, _atoms(material)), energy, material.density)
+
+
+@fused
+def _stopping_power(atoms: _Atoms, energy: np.ndarray, density: float) -> np.ndarray:
+    xp = namespace(energy)
     m = _ELECTRON_MASS
     csquared = _SPEED_OF_LIGHT * _SPEED_OF_LIGHT
     vo = energy * KEV_TO_JOULES
@@ -143,7 +149,6 @@ def stopping_power(material: ElectronMaterial, energy: np.ndarray) -> np.ndarray
     gamma = 1 / xp.power(1 - beta_squared, 0.5)
     kinetic_mev = (((gamma - 1) * m * csquared) / KEV_TO_JOULES) / 1000
 
-    atoms = on(xp, _atoms(material))
     j, k = atoms.excitation[:, None], atoms.k[:, None]
     j_star = j / (1 + k * (j / (energy * 1000)))
     mean_ln_i = _in_turn(atoms.ln_i_weight[:, None] * xp.log(j_star))
@@ -166,7 +171,7 @@ def stopping_power(material: ElectronMaterial, energy: np.ndarray) -> np.ndarray
         * atoms.z_per_a
         * (f_beta - 2 * xp.log(mean_j) - 0.1832)
     )
-    power = power * 1000 * material.density / 1e7
+    power = power * 1000 * density / 1e7
     return power + ((kinetic_mev * mean_z) / 800) * power
 
 
@@ -179,13 +184,17 @@ def elastic_cross_sections(
     0.05 to 300 keV where it has a value; Langmore and Smith's formula
     otherwise.
     """
+    return _elastic_cross_sections(on(namespace(energy), _atoms(material)), energy)
+
+
+@fused
+def _elastic_cross_sections(atoms: _Atoms, energy: np.ndarray) -> np.ndarray:
     xp = namespace(energy)
     m = _ELECTRON_MASS
     csquared = 3e8 * 3e8
     vo = energy * KEV_TO_JOULES
     beta_squared = 1 - xp.power(m * csquared / (vo + m * csquared), 2)
     in_range = (energy <= _ELSEPA_RANGE[1]) & (energy >= _ELSEPA_RANGE[0])
-    atoms = on(xp, _atoms(material))
     # Infinite for an electron at rest: an Auger electron of an empty
     # transition slot, which stops before it takes a step, as in the Java.
     with xp.errstate(divide="ignore", invalid="ignore"):

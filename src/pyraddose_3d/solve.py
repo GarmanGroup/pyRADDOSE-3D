@@ -1160,8 +1160,13 @@ def monte_carlo(
         A torch device to follow the photons and electrons on -- ``"cuda"``,
         ``"cuda:1"`` or ``"cpu"`` -- in float64, with torch's random numbers,
         which are not NumPy's: the same seed gives a different run, as
-        likely as NumPy's. Needs PyTorch (the ``torch`` extra). By default,
-        NumPy, on the CPU.
+        likely as NumPy's, and repeats it to the last bit on the same
+        model of device. Needs PyTorch (the ``torch`` extra). By default,
+        NumPy, on the CPU. On a GPU, photons go in batches as large as a
+        quarter of its memory holds, and the geometry and the electrons'
+        physics are compiled by ``torch.compile``: about 20 s the first time
+        on a machine, and 5 s in each process after, from torch's cache.
+        ``PYRADDOSE_MC_FUSE=0`` in the environment leaves them uncompiled.
 
     Returns
     -------

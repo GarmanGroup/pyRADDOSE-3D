@@ -44,6 +44,7 @@ from pyraddose_3d.backend.montecarlo.gos_transport import (
 from pyraddose_3d.backend.montecarlo.material import stopping_power
 from pyraddose_3d.backend.montecarlo.ops import (
     float64_by_default,
+    fusing,
     namespace,
     on,
     random_namespace,
@@ -788,7 +789,7 @@ def simulate_simple(setup: SimpleSetup, rng: np.random.Generator) -> list[Simple
         One per run.
     """
     xp = random_namespace(rng)
-    with float64_by_default(xp):
+    with float64_by_default(xp), fusing(rng, xp):
         return _simulate(setup, rng, xp)
 
 

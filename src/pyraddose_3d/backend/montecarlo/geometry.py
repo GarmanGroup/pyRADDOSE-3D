@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from pyraddose_3d.backend.montecarlo.ops import namespace, on
+from pyraddose_3d.backend.montecarlo.ops import fused, namespace, on
 from pyraddose_3d.backend.voxels import occupancy
 
 if TYPE_CHECKING:
@@ -67,31 +67,42 @@ class Placement:
         return Placement(self.angle[index], self.offset[index])
 
 
-def _to_crystal(points_nm: np.ndarray, placement: Placement) -> np.ndarray:
+def _to_crystal(
+    points_nm: np.ndarray, angle: np.ndarray, offset: np.ndarray
+) -> np.ndarray:
     """Lab-frame points (nm) into the unrotated crystal's frame (um).
 
     The inverse of ``setUpRotatedVertices``, which translates the mesh and
-    then rotates it.
+    then rotates it, by each point's placement's angle and offset.
     """
     xp = namespace(points_nm)
     p = points_nm / 1000
-    cos, sin = xp.cos(placement.angle), xp.sin(placement.angle)
+    cos, sin = xp.cos(angle), xp.sin(angle)
     x = p[:, 0] * cos - p[:, 2] * sin
     z = p[:, 0] * sin + p[:, 2] * cos
     rotated = xp.stack([x, p[:, 1], z], axis=1)
-    return rotated - placement.offset
+    return rotated - offset
 
 
 def inside(mesh: Mesh, points_nm: np.ndarray, placement: Placement) -> np.ndarray:
     """``isMicrocrystalAt``: which points are inside the placed crystal."""
     xp = namespace(points_nm)
     mesh = on(xp, mesh)
-    local = _to_crystal(points_nm, placement)
-    result = xp.empty(len(local), dtype=bool)
-    for start in range(0, len(local), _BATCH):
-        chunk = local[start : start + _BATCH]
-        result[start : start + _BATCH] = xp.asarray(occupancy(mesh, chunk))
+    result = xp.empty(len(points_nm), dtype=bool)
+    for start in range(0, len(points_nm), _BATCH):
+        part = slice(start, start + _BATCH)
+        result[part] = _inside(
+            mesh, points_nm[part], placement.angle[part], placement.offset[part]
+        )
     return result
+
+
+@fused
+def _inside(
+    mesh: Mesh, points_nm: np.ndarray, angle: np.ndarray, offset: np.ndarray
+) -> np.ndarray:
+    xp = namespace(points_nm)
+    return xp.asarray(occupancy(mesh, _to_crystal(points_nm, angle, offset)))
 
 
 def entry_depth(
@@ -109,20 +120,38 @@ def entry_depth(
     which a face at z = 0 also gives.
     """
     xp = namespace(x_nm)
-    origin = _to_crystal(xp.stack([x_nm, y_nm, xp.zeros_like(x_nm)], axis=1), placement)
-    direction = xp.stack(
-        [-xp.sin(placement.angle), xp.zeros_like(x_nm), xp.cos(placement.angle)],
-        axis=1,
-    )
     corners = xp.asarray(on(xp, mesh).corners())
-    depth = xp.zeros(len(origin))
-    for start in range(0, len(origin), _BATCH):
-        o = origin[start : start + _BATCH]
-        d = direction[start : start + _BATCH]
-        t, hit = _line_triangle(corners, o, d)
-        t = xp.sort(xp.where(hit, t, xp.inf), axis=1)[:, crossing]
-        depth[start : start + _BATCH] = xp.where(xp.isfinite(t), t * 1000, xp.nan)
+    depth = xp.zeros(len(x_nm))
+    for start in range(0, len(x_nm), _BATCH):
+        part = slice(start, start + _BATCH)
+        depth[part] = _entry_depth(
+            corners,
+            x_nm[part],
+            y_nm[part],
+            placement.angle[part],
+            placement.offset[part],
+            crossing,
+        )
     return depth
+
+
+@fused
+def _entry_depth(
+    corners: np.ndarray,
+    x_nm: np.ndarray,
+    y_nm: np.ndarray,
+    angle: np.ndarray,
+    offset: np.ndarray,
+    crossing: int,
+) -> np.ndarray:
+    xp = namespace(x_nm)
+    origin = _to_crystal(
+        xp.stack([x_nm, y_nm, xp.zeros_like(x_nm)], axis=1), angle, offset
+    )
+    direction = xp.stack([-xp.sin(angle), xp.zeros_like(x_nm), xp.cos(angle)], axis=1)
+    t, hit = _line_triangle(corners, origin, direction)
+    t = xp.sort(xp.where(hit, t, xp.inf), axis=1)[:, crossing]
+    return xp.where(xp.isfinite(t), t * 1000, xp.nan)
 
 
 def _line_triangle(
@@ -170,8 +199,31 @@ def exit_distance(
     crosses none.
     """
     xp = namespace(points_nm)
-    origin = _to_crystal(points_nm, placement)
-    cos, sin = xp.cos(placement.angle), xp.sin(placement.angle)
+    corners = xp.asarray(on(xp, mesh).corners())
+    distance = xp.zeros(len(points_nm))
+    for start in range(0, len(points_nm), _BATCH):
+        part = slice(start, start + _BATCH)
+        distance[part] = _exit_distance(
+            corners,
+            points_nm[part],
+            direction[part],
+            placement.angle[part],
+            placement.offset[part],
+        )
+    return distance
+
+
+@fused
+def _exit_distance(
+    corners: np.ndarray,
+    points_nm: np.ndarray,
+    direction: np.ndarray,
+    angle: np.ndarray,
+    offset: np.ndarray,
+) -> np.ndarray:
+    xp = namespace(points_nm)
+    origin = _to_crystal(points_nm, angle, offset)
+    cos, sin = xp.cos(angle), xp.sin(angle)
     turned = xp.stack(
         [
             direction[:, 0] * cos - direction[:, 2] * sin,
@@ -180,15 +232,9 @@ def exit_distance(
         ],
         axis=1,
     )
-    corners = xp.asarray(on(xp, mesh).corners())
-    distance = xp.zeros(len(origin))
-    for start in range(0, len(origin), _BATCH):
-        t, hit = _line_triangle(
-            corners, origin[start : start + _BATCH], turned[start : start + _BATCH]
-        )
-        t = xp.min(xp.where(hit & (t > 0), t, xp.inf), axis=1)
-        distance[start : start + _BATCH] = xp.where(xp.isfinite(t), t * 1000, 0.0)
-    return distance
+    t, hit = _line_triangle(corners, origin, turned)
+    t = xp.min(xp.where(hit & (t > 0), t, xp.inf), axis=1)
+    return xp.where(xp.isfinite(t), t * 1000, 0.0)
 
 
 def voxel_indices(
@@ -203,6 +249,24 @@ def voxel_indices(
     negative indices raised to 0.
     """
     xp = namespace(points_nm)
-    local = _to_crystal(points_nm, placement)
-    index = xp.floor((local - on(xp, minimum_um)) * pixels_per_micron + 0.5)
+    return _voxel_indices(
+        points_nm,
+        placement.angle,
+        placement.offset,
+        on(xp, minimum_um),
+        pixels_per_micron,
+    )
+
+
+@fused
+def _voxel_indices(
+    points_nm: np.ndarray,
+    angle: np.ndarray,
+    offset: np.ndarray,
+    minimum_um: np.ndarray,
+    pixels_per_micron: float,
+) -> np.ndarray:
+    xp = namespace(points_nm)
+    local = _to_crystal(points_nm, angle, offset)
+    index = xp.floor((local - minimum_um) * pixels_per_micron + 0.5)
     return xp.astype(xp.maximum(index, 0), xp.int64)
