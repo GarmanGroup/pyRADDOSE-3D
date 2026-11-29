@@ -1,0 +1,518 @@
+{
+ "machine": {
+  "system": "Linux-6.8.0-94-generic-x86_64-with-glibc2.35",
+  "processor": "x86_64",
+  "python": "3.13.2",
+  "numpy": "2.5.3",
+  "torch": "2.14.0+cu130",
+  "gpu": "NVIDIA RTX 6000 Ada Generation"
+ },
+ "date": "2026-11-29T11:35:34",
+ "scale": 1.0,
+ "cases": [
+  {
+   "case": "140-montecarlo-baseline",
+   "device": "numpy",
+   "photons": 700000,
+   "runs": 20,
+   "wall_s": 31.56,
+   "first_s": 0.393,
+   "electrons": 27923.0
+  },
+  {
+   "case": "140-montecarlo-baseline",
+   "device": "cuda",
+   "photons": 700000,
+   "runs": 20,
+   "wall_s": 2.42,
+   "first_s": 6.074,
+   "electrons": 28262.0
+  },
+  {
+   "case": "141-montecarlo-escape",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 47.598,
+   "first_s": 0.153,
+   "electrons": 39132.0
+  },
+  {
+   "case": "141-montecarlo-escape",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 1.827,
+   "first_s": 0.55,
+   "electrons": 39330.0
+  },
+  {
+   "case": "142-montecarlo-selenium-25-kev",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 54.924,
+   "first_s": 0.742,
+   "electrons": 32711.0
+  },
+  {
+   "case": "142-montecarlo-selenium-25-kev",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 3.32,
+   "first_s": 0.549,
+   "electrons": 32598.0
+  },
+  {
+   "case": "143-montecarlo-iodine-sodium",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 32.086,
+   "first_s": 0.177,
+   "electrons": 65507.0
+  },
+  {
+   "case": "143-montecarlo-iodine-sodium",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 1.131,
+   "first_s": 0.601,
+   "electrons": 65945.0
+  },
+  {
+   "case": "144-montecarlo-circular-tophat",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 49.143,
+   "first_s": 0.155,
+   "electrons": 39553.0
+  },
+  {
+   "case": "144-montecarlo-circular-tophat",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 1.93,
+   "first_s": 0.566,
+   "electrons": 39248.0
+  },
+  {
+   "case": "145-montecarlo-rotation",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 45.94,
+   "first_s": 0.147,
+   "electrons": 25090.0
+  },
+  {
+   "case": "145-montecarlo-rotation",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 1.902,
+   "first_s": 0.584,
+   "electrons": 25039.0
+  },
+  {
+   "case": "146-montecarlo-cylinder",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 240.223,
+   "first_s": 0.169,
+   "electrons": 30555.0
+  },
+  {
+   "case": "146-montecarlo-cylinder",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 2.944,
+   "first_s": 0.489,
+   "electrons": 30830.0
+  },
+  {
+   "case": "147-montecarlo-pink",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 47.79,
+   "first_s": 0.148,
+   "electrons": 39445.0
+  },
+  {
+   "case": "147-montecarlo-pink",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 2.818,
+   "first_s": 0.526,
+   "electrons": 39343.0
+  },
+  {
+   "case": "148-montecarlo-surrounding",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 110.414,
+   "first_s": 0.213,
+   "electrons": 68595.0
+  },
+  {
+   "case": "148-montecarlo-surrounding",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 4.192,
+   "first_s": 1.185,
+   "electrons": 68782.0
+  },
+  {
+   "case": "149-montecarlo-polarisation",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 25.435,
+   "first_s": 0.141,
+   "electrons": 31528.0
+  },
+  {
+   "case": "149-montecarlo-polarisation",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 0.991,
+   "first_s": 0.58,
+   "electrons": 31615.0
+  },
+  {
+   "case": "150-montecarlo-rotation-back",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 46.054,
+   "first_s": 0.144,
+   "electrons": 25253.0
+  },
+  {
+   "case": "150-montecarlo-rotation-back",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 1.878,
+   "first_s": 0.675,
+   "electrons": 25362.0
+  },
+  {
+   "case": "151-montecarlo-still-at-60",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 48.612,
+   "first_s": 0.15,
+   "electrons": 36427.0
+  },
+  {
+   "case": "151-montecarlo-still-at-60",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 1.872,
+   "first_s": 0.533,
+   "electrons": 36466.0
+  },
+  {
+   "case": "152-montecarlo-cylinder-surrounding",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 617.876,
+   "first_s": 0.15,
+   "electrons": 32232.0
+  },
+  {
+   "case": "152-montecarlo-cylinder-surrounding",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 7.255,
+   "first_s": 0.747,
+   "electrons": 32100.0
+  },
+  {
+   "case": "153-montecarlo-pink-surrounding",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 133.948,
+   "first_s": 0.256,
+   "electrons": 173894.0
+  },
+  {
+   "case": "153-montecarlo-pink-surrounding",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 6.144,
+   "first_s": 0.709,
+   "electrons": 174644.0
+  },
+  {
+   "case": "154-montecarlo-platinum",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 27.322,
+   "first_s": 0.167,
+   "electrons": 41833.0
+  },
+  {
+   "case": "154-montecarlo-platinum",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 1.13,
+   "first_s": 0.786,
+   "electrons": 41598.0
+  },
+  {
+   "case": "160-gos-baseline",
+   "device": "numpy",
+   "photons": 60000,
+   "runs": 20,
+   "wall_s": 6.052,
+   "first_s": 2.114,
+   "electrons": 2419.0
+  },
+  {
+   "case": "160-gos-baseline",
+   "device": "cuda",
+   "photons": 60000,
+   "runs": 20,
+   "wall_s": 9.256,
+   "first_s": 6.694,
+   "electrons": 2529.0
+  },
+  {
+   "case": "161-gos-escape",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 60.755,
+   "first_s": 0.709,
+   "electrons": 39539.0
+  },
+  {
+   "case": "161-gos-escape",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 11.563,
+   "first_s": 4.095,
+   "electrons": 39460.0
+  },
+  {
+   "case": "162-gos-surrounding",
+   "device": "numpy",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 88.797,
+   "first_s": 1.119,
+   "electrons": 68503.0
+  },
+  {
+   "case": "162-gos-surrounding",
+   "device": "cuda",
+   "photons": 1200000,
+   "runs": 20,
+   "wall_s": 13.143,
+   "first_s": 0.457,
+   "electrons": 68701.0
+  },
+  {
+   "case": "163-gos-selenium",
+   "device": "numpy",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 47.372,
+   "first_s": 3.265,
+   "electrons": 31607.0
+  },
+  {
+   "case": "163-gos-selenium",
+   "device": "cuda",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 13.161,
+   "first_s": 5.46,
+   "electrons": 31818.0
+  },
+  {
+   "case": "164-gos-iodine",
+   "device": "numpy",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 51.179,
+   "first_s": 3.128,
+   "electrons": 43939.0
+  },
+  {
+   "case": "164-gos-iodine",
+   "device": "cuda",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 11.905,
+   "first_s": 4.957,
+   "electrons": 44180.0
+  },
+  {
+   "case": "180-xfel-baseline",
+   "device": "numpy",
+   "photons": 100000,
+   "runs": 20,
+   "wall_s": 6.167,
+   "first_s": 0.415,
+   "electrons": 3934.0
+  },
+  {
+   "case": "180-xfel-baseline",
+   "device": "cuda",
+   "photons": 100000,
+   "runs": 20,
+   "wall_s": 7.557,
+   "first_s": 2.241,
+   "electrons": 3997.0
+  },
+  {
+   "case": "181-xfel-one-femtosecond",
+   "device": "numpy",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 38.19,
+   "first_s": 0.22,
+   "electrons": 40312.0
+  },
+  {
+   "case": "181-xfel-one-femtosecond",
+   "device": "cuda",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 6.479,
+   "first_s": 1.602,
+   "electrons": 40236.0
+  },
+  {
+   "case": "182-xfel-pink",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 27.619,
+   "first_s": 1.767,
+   "electrons": 24477.0
+  },
+  {
+   "case": "182-xfel-pink",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 6.784,
+   "first_s": 0.028,
+   "electrons": 24452.0
+  },
+  {
+   "case": "183-xfel-selenium",
+   "device": "numpy",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 26.729,
+   "first_s": 2.744,
+   "electrons": 31607.0
+  },
+  {
+   "case": "183-xfel-selenium",
+   "device": "cuda",
+   "photons": 400000,
+   "runs": 20,
+   "wall_s": 7.56,
+   "first_s": 2.011,
+   "electrons": 31818.0
+  },
+  {
+   "case": "184-xfel-surrounding",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 36.929,
+   "first_s": 0.694,
+   "electrons": 34223.0
+  },
+  {
+   "case": "184-xfel-surrounding",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 6.743,
+   "first_s": 0.23,
+   "electrons": 34448.0
+  },
+  {
+   "case": "185-xfel-rotated-still",
+   "device": "numpy",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 20.63,
+   "first_s": 0.198,
+   "electrons": 18257.0
+  },
+  {
+   "case": "185-xfel-rotated-still",
+   "device": "cuda",
+   "photons": 600000,
+   "runs": 20,
+   "wall_s": 5.187,
+   "first_s": 1.917,
+   "electrons": 18175.0
+  },
+  {
+   "case": "186-xfel-sub-femtosecond",
+   "device": "numpy",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 37.668,
+   "first_s": 0.236,
+   "electrons": 40312.0
+  },
+  {
+   "case": "186-xfel-sub-femtosecond",
+   "device": "cuda",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 6.415,
+   "first_s": 2.006,
+   "electrons": 40236.0
+  },
+  {
+   "case": "187-xfel-gaussian-pulse",
+   "device": "numpy",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 39.718,
+   "first_s": 0.239,
+   "electrons": 40312.0
+  },
+  {
+   "case": "187-xfel-gaussian-pulse",
+   "device": "cuda",
+   "photons": 1000000,
+   "runs": 20,
+   "wall_s": 6.741,
+   "first_s": 1.676,
+   "electrons": 40236.0
+  }
+ ]
+}
