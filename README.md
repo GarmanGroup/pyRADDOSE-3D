@@ -42,8 +42,8 @@ uv sync --no-dev --extra montecarlo
 ```
 
 `--extra montecarlo` adds ELSEPA's electron tables, which the Monte Carlo, GOS
-and XFEL subprograms read: two data packages in `packages/`, 2.3 MB up to
-20 keV and 23 MB above it. Add `--extra plot` to draw the dose in 3D, and
+and XFEL subprograms read: one data package, `packages/elsepa`, 25 MB, of
+which 2.3 MB is up to 20 keV and 23 MB above it. Add `--extra plot` to draw the dose in 3D, and
 `--extra torch` for gradients. Plain `uv sync`
 installs the development tools as well (see [Development](#development)).
 
@@ -202,10 +202,10 @@ uv sync
 ```
 
 The Monte Carlo and XFEL subprograms read ELSEPA's electron angular tables,
-which come in two data packages beside the core, in `packages/`, both committed:
-`uv sync` installs them. `tests/backend/data/build_elsepa_packages.py` rebuilds
-them from a RADDOSE-3D checkout, and the tests check them against each
-package's `MANIFEST.tsv`.
+which come in a data package beside the core, `packages/elsepa`, committed:
+`uv sync` installs it. `tests/backend/data/build_elsepa_package.py` rebuilds
+its tables from a RADDOSE-3D checkout, and the tests check them against each
+directory's `MANIFEST.tsv`.
 
 Run tests:
 

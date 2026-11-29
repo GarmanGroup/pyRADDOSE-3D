@@ -66,8 +66,8 @@ dependencies = [
 # Gradients. Required for strategy optimisation, not for computing dose.
 torch = ["torch"]
 # ELSEPA's electron angular tables, 25 MB, which only the Monte Carlo and XFEL
-# subprograms read: packages/elsepa-low and packages/elsepa-high.
-montecarlo = ["pyraddose-3d-elsepa-low", "pyraddose-3d-elsepa-high"]
+# subprograms read: packages/elsepa.
+montecarlo = ["pyraddose-3d-elsepa"]
 # Dose contours drawn as RADDOSE-3D's DoseState.R draws them: pyraddose_3d.plotting.
 # 3.7 for shaded surfaces.
 plot = ["matplotlib>=3.7"]
@@ -97,8 +97,7 @@ test = [
     "pytest-cov",
     "torch",
     "matplotlib>=3.7",
-    "pyraddose-3d-elsepa-low",
-    "pyraddose-3d-elsepa-high",
+    "pyraddose-3d-elsepa",
 ]
 dev = [
     { include-group = "test" },
@@ -133,8 +132,7 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 pyRADDOSE-3D = { workspace = true }
-pyraddose-3d-elsepa-low = { workspace = true }
-pyraddose-3d-elsepa-high = { workspace = true }
+pyraddose-3d-elsepa = { workspace = true }
 
 # https://docs.astral.sh/ruff
 [tool.ruff]

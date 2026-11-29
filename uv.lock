@@ -11,8 +11,7 @@ resolution-markers = [
 [manifest]
 members = [
     "pyraddose-3d",
-    "pyraddose-3d-elsepa-high",
-    "pyraddose-3d-elsepa-low",
+    "pyraddose-3d-elsepa",
 ]
 
 [[package]]
@@ -2759,8 +2758,7 @@ dependencies = [
 
 [package.optional-dependencies]
 montecarlo = [
-    { name = "pyraddose-3d-elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low" },
+    { name = "pyraddose-3d-elsepa" },
 ]
 plot = [
     { name = "matplotlib" },
@@ -2776,8 +2774,7 @@ dev = [
     { name = "mypy" },
     { name = "pdbpp" },
     { name = "pre-commit-uv" },
-    { name = "pyraddose-3d-elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low" },
+    { name = "pyraddose-3d-elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "rich" },
@@ -2794,8 +2791,7 @@ docs = [
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
     { name = "nbmake" },
-    { name = "pyraddose-3d-elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low" },
+    { name = "pyraddose-3d-elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
@@ -2805,16 +2801,14 @@ notebooks = [
     { name = "jupytext" },
     { name = "matplotlib" },
     { name = "nbmake" },
-    { name = "pyraddose-3d-elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low" },
+    { name = "pyraddose-3d-elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
 ]
 test = [
     { name = "matplotlib" },
-    { name = "pyraddose-3d-elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low" },
+    { name = "pyraddose-3d-elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
@@ -2826,8 +2820,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'plot'", specifier = ">=3.7" },
     { name = "numpy" },
     { name = "pydantic" },
-    { name = "pyraddose-3d-elsepa-high", marker = "extra == 'montecarlo'", editable = "packages/elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low", marker = "extra == 'montecarlo'", editable = "packages/elsepa-low" },
+    { name = "pyraddose-3d-elsepa", marker = "extra == 'montecarlo'", editable = "packages/elsepa" },
     { name = "pyyaml" },
     { name = "scipy" },
     { name = "torch", marker = "extra == 'torch'" },
@@ -2841,8 +2834,7 @@ dev = [
     { name = "mypy" },
     { name = "pdbpp" },
     { name = "pre-commit-uv" },
-    { name = "pyraddose-3d-elsepa-high", editable = "packages/elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low", editable = "packages/elsepa-low" },
+    { name = "pyraddose-3d-elsepa", editable = "packages/elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "rich" },
@@ -2860,8 +2852,7 @@ docs = [
     { name = "mkdocs-material", specifier = ">=9.7.7" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0" },
     { name = "nbmake", specifier = ">=1.5.5" },
-    { name = "pyraddose-3d-elsepa-high", editable = "packages/elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low", editable = "packages/elsepa-low" },
+    { name = "pyraddose-3d-elsepa", editable = "packages/elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
@@ -2872,30 +2863,23 @@ notebooks = [
     { name = "matplotlib", specifier = ">=3.7" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "nbmake", specifier = ">=1.5.5" },
-    { name = "pyraddose-3d-elsepa-high", editable = "packages/elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low", editable = "packages/elsepa-low" },
+    { name = "pyraddose-3d-elsepa", editable = "packages/elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
 ]
 test = [
     { name = "matplotlib", specifier = ">=3.7" },
-    { name = "pyraddose-3d-elsepa-high", editable = "packages/elsepa-high" },
-    { name = "pyraddose-3d-elsepa-low", editable = "packages/elsepa-low" },
+    { name = "pyraddose-3d-elsepa", editable = "packages/elsepa" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "torch" },
 ]
 
 [[package]]
-name = "pyraddose-3d-elsepa-high"
+name = "pyraddose-3d-elsepa"
 version = "1.0.0"
-source = { editable = "packages/elsepa-high" }
-
-[[package]]
-name = "pyraddose-3d-elsepa-low"
-version = "1.0.0"
-source = { editable = "packages/elsepa-low" }
+source = { editable = "packages/elsepa" }
 
 [[package]]
 name = "pyreadline3"

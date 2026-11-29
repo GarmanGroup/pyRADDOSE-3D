@@ -25,5 +25,4 @@ dependencies:
   - pip
   - pip:
       - --editable .
-      - ./packages/elsepa-low
-      - ./packages/elsepa-high
+      - ./packages/elsepa

@@ -1,9 +1,9 @@
-"""ELSEPA's electron angular tables, from their two data packages.
+"""ELSEPA's electron angular tables, from their data package.
 
-These tests need both packages, built: ``uv sync`` installs them, and
-``tests/backend/data/build_elsepa_packages.py`` builds the high-energy one's
-tables. Without them the tests fail rather than skip, so a missing table is
-never mistaken for a passing suite.
+These tests need the package, ``pyraddose-3d-elsepa``: ``uv sync`` installs
+it, and ``tests/backend/data/build_elsepa_package.py`` rebuilds its tables.
+Without it the tests fail rather than skip, so a missing table is never
+mistaken for a passing suite.
 """
 
 from __future__ import annotations
@@ -22,8 +22,13 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def _manifest(name: str) -> dict[int, tuple[str, int]]:
-    text = (resources.files(name) / "tables" / "MANIFEST.tsv").read_text("ascii")
+def _tables(high_energy: bool):  # type: ignore[no-untyped-def]
+    _, name = angles._PACKAGE
+    return resources.files(name) / "tables" / angles._DIRECTORIES[high_energy]
+
+
+def _manifest(high_energy: bool) -> dict[int, tuple[str, int]]:
+    text = (_tables(high_energy) / "MANIFEST.tsv").read_text("ascii")
     rows = [line.split("\t") for line in text.splitlines()[2:]]
     return {int(z): (sha, int(size)) for z, sha, size in rows}
 
@@ -31,10 +36,9 @@ def _manifest(name: str) -> dict[int, tuple[str, int]]:
 @pytest.mark.parametrize("high_energy", [False, True])
 def test_every_table_is_raddose_3ds_unchanged(high_energy: bool) -> None:
     """Each decompresses to the file its manifest hashed, Z = 1 up to the last."""
-    _, name = angles._PACKAGES[high_energy]
-    manifest = _manifest(name)
+    manifest = _manifest(high_energy)
     assert sorted(manifest) == list(range(1, angles.MAX_Z[high_energy] + 1))
-    tables = resources.files(name) / "tables"
+    tables = _tables(high_energy)
     for z, (sha, size) in manifest.items():
         data = lzma.decompress((tables / f"{z}.csv.xz").read_bytes())
         assert (hashlib.sha256(data).hexdigest(), len(data)) == (sha, size), z
@@ -69,8 +73,8 @@ def test_elements_without_a_table_are_refused(z: int, high_energy: bool) -> None
 
 
 def test_a_missing_package_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(
-        angles._PACKAGES, False, ("pyraddose-3d-elsepa-nowhere", "elsepa_nowhere")
+    monkeypatch.setattr(
+        angles, "_PACKAGE", ("pyraddose-3d-elsepa-nowhere", "elsepa_nowhere")
     )
     angles.angular_table.cache_clear()
     with pytest.raises(
@@ -83,10 +87,10 @@ def test_a_missing_package_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_an_unbuilt_package_says_how_to_build_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The high-energy package is committed without its tables."""
-    (tmp_path / "tables").mkdir()
+    """The package installed with an empty directory of tables."""
+    (tmp_path / "tables" / "above_20000").mkdir(parents=True)
     monkeypatch.setattr(angles.resources, "files", lambda name: tmp_path)
     angles.angular_table.cache_clear()
-    with pytest.raises(angles.MissingTablesError, match="build_elsepa_packages"):
+    with pytest.raises(angles.MissingTablesError, match=r"build_elsepa_package\.py"):
         angles.angular_table(6, high_energy=True)
     angles.angular_table.cache_clear()
