@@ -24,6 +24,9 @@ core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.sdist]
 core-metadata-version = "2.4"
+# The ELSEPA tables ship as a package of their own, pyraddose-3d-elsepa: the
+# core's sdist would otherwise carry their 25 MB as well.
+exclude = ["packages"]
 
 # https://peps.python.org/pep-0621/
 [project]
@@ -66,8 +69,8 @@ dependencies = [
 # Gradients. Required for strategy optimisation, not for computing dose.
 torch = ["torch"]
 # ELSEPA's electron angular tables, 25 MB, which only the Monte Carlo and XFEL
-# subprograms read: packages/elsepa-low and packages/elsepa-high.
-montecarlo = ["pyraddose-3d-elsepa-low", "pyraddose-3d-elsepa-high"]
+# subprograms read: packages/elsepa.
+montecarlo = ["pyraddose-3d-elsepa"]
 # Dose contours drawn as RADDOSE-3D's DoseState.R draws them: pyraddose_3d.plotting.
 # 3.7 for shaded surfaces.
 plot = ["matplotlib>=3.7"]
@@ -97,8 +100,7 @@ test = [
     "pytest-cov",
     "torch",
     "matplotlib>=3.7",
-    "pyraddose-3d-elsepa-low",
-    "pyraddose-3d-elsepa-high",
+    "pyraddose-3d-elsepa",
 ]
 dev = [
     { include-group = "test" },
@@ -133,8 +135,7 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 pyRADDOSE-3D = { workspace = true }
-pyraddose-3d-elsepa-low = { workspace = true }
-pyraddose-3d-elsepa-high = { workspace = true }
+pyraddose-3d-elsepa = { workspace = true }
 
 # https://docs.astral.sh/ruff
 [tool.ruff]
@@ -237,6 +238,8 @@ source = ["pyraddose_3d"]
 ignore = [
     ".pre-commit-config.yaml",
     ".ruff_cache/**/*",
+    # The ELSEPA tables' own package, built and released apart from the core.
+    "packages/**/*",
     # Written at build time by hatch-vcs, so in every sdist and never in git.
     "src/pyraddose_3d/_version.py",
     "tests/**/*",

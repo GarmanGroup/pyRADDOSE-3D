@@ -1,14 +1,13 @@
-"""ELSEPA's electron angular tables, from their two data packages.
+"""ELSEPA's electron angular tables, from their data package.
 
 RADDOSE-3D's Monte Carlo and XFEL subprograms draw each elastic deflection
 from a table per element: the differential cross-section at each tabulated
 energy, angle by angle. ``getAngleFileData`` reads ``below_20000/{Z}.csv``
-for electrons up to 20 keV and ``above_20000/{Z}.csv`` above. At 100 MB
-they are too much for the core package, so they come in two of their own,
-installed with the ``montecarlo`` extra:
-
-- ``pyraddose-3d-elsepa-low``, every element to 20 keV;
-- ``pyraddose-3d-elsepa-high``, 21 to 300 keV, for Z = 1 to 52.
+for electrons up to 20 keV, every element to plutonium, and
+``above_20000/{Z}.csv`` from 21 to 300 keV, to tellurium. At 100 MB, 25 MB
+compressed, they are too much for the core package, so they come in one of
+their own, ``pyraddose-3d-elsepa``, installed with the ``montecarlo`` extra,
+under the same directory names.
 
 Each table is read when first asked for, as the Java reads it, and kept.
 """
@@ -42,11 +41,12 @@ HIGH_ENERGY_KEV = 20.0
 #: above it tellurium.
 MAX_Z = {False: 94, True: 52}
 
-#: high_energy -> (distribution, import name).
-_PACKAGES = {
-    False: ("pyraddose-3d-elsepa-low", "pyraddose_3d_elsepa_low"),
-    True: ("pyraddose-3d-elsepa-high", "pyraddose_3d_elsepa_high"),
-}
+#: The tables' package: (distribution, import name).
+_PACKAGE = ("pyraddose-3d-elsepa", "pyraddose_3d_elsepa")
+
+#: high_energy -> the directory of the package's ``tables`` holding them,
+#: named as RADDOSE-3D's is.
+_DIRECTORIES = {False: "below_20000", True: "above_20000"}
 
 
 class MissingTablesError(ImportError):
@@ -101,14 +101,14 @@ def angular_table(z: int, high_energy: bool) -> AngularTable:
     ValueError
         If ELSEPA has no table for this element.
     """
-    distribution, name = _PACKAGES[high_energy]
+    distribution, name = _PACKAGE
     if not 1 <= z <= MAX_Z[high_energy]:
         raise ValueError(
             f"ELSEPA's tables {'above' if high_energy else 'up to'} 20 keV run "
             f"from Z = 1 to {MAX_Z[high_energy]}; there is none for Z = {z}"
         )
     try:
-        tables = resources.files(name) / "tables"
+        tables = resources.files(name) / "tables" / _DIRECTORIES[high_energy]
     except ModuleNotFoundError:
         raise MissingTablesError(
             f"the Monte Carlo and XFEL subprograms need ELSEPA's electron "
@@ -120,7 +120,7 @@ def angular_table(z: int, high_energy: bool) -> AngularTable:
         raise MissingTablesError(
             f"{distribution} is installed without its tables; build them from "
             f"a RADDOSE-3D checkout with pyRADDOSE-3D's "
-            f"tests/backend/data/build_elsepa_packages.py"
+            f"tests/backend/data/build_elsepa_package.py"
         )
 
     header, *lines = lzma.decompress(path.read_bytes()).decode("ascii").splitlines()

@@ -33,13 +33,16 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "tests" / "conformance" / "cases"
 SUBPROGRAMS = ("montecarlo", "gos", "xfel")
 
-#: Run in a fresh interpreter, with the tree's own src first on the path.
+#: Run in a fresh interpreter, with the tree's own src first on the path, and
+#: its data packages' after it: each side reads the ELSEPA tables as its commit
+#: packaged them.
 PROBE = r"""
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, sys.argv[1])
+tree = Path(sys.argv[1])
+sys.path[:0] = [str(tree / "src"), *map(str, sorted(tree.glob("packages/*/src")))]
 from pyraddose_3d.models.experiment import Experiment
 from pyraddose_3d.solve import monte_carlo
 
@@ -108,13 +111,13 @@ def main() -> int:
         git("worktree", "add", "--detach", str(tree), base)
         try:
             runs = {}
-            for side, src in (("new", ROOT / "src"), ("old", tree / "src")):
+            for side, top in (("new", ROOT), ("old", tree)):
                 out = Path(scratch) / f"{side}.json"
                 command = [
                     sys.executable,
                     "-c",
                     PROBE,
-                    str(src),
+                    str(top),
                     str(options.photons),
                     str(options.runs),
                     options.seeds,

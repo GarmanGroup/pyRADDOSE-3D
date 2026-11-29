@@ -1,0 +1,35 @@
+name: Release ELSEPA tables
+
+# pyraddose-3d-elsepa, packages/elsepa, holds the ELSEPA tables the Monte Carlo
+# subprograms read. It is released apart from the core, whose releases ci.yml
+# makes from v* tags: its tables change only when RADDOSE-3D's do. Run this by
+# hand, from the Actions tab, after raising its version in
+# packages/elsepa/pyproject.toml; PyPI refuses a version twice.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & inspect pyraddose-3d-elsepa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hynek/build-and-inspect-python-package@v2
+        with:
+          path: packages/elsepa
+
+  upload-to-pypi:
+    name: Upload pyraddose-3d-elsepa to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      # Mandatory for trusted publishing: https://docs.pypi.org/trusted-publishers/
+      id-token: write
+    steps:
+      - name: Download built artifact to dist/
+        uses: actions/download-artifact@v8
+        with:
+          name: Packages
+          path: dist
+      - name: 🚢 Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
