@@ -13,10 +13,10 @@ models radiation dose in macromolecular crystallography.
 **Documentation:** https://garmangroup.github.io/pyRADDOSE-3D/, with the example
 notebooks run and their results shown.
 
-NumPy by default, so it installs at ~100 MB. Install `pyRADDOSE-3D[torch]` and
-the same code runs on PyTorch, making the deterministic dose calculation
+NumPy by default, so it installs at about 110 MB. Install `pyRADDOSE-3D[torch]`
+and the same code runs on PyTorch, making the deterministic dose calculation
 differentiable -- so a data-collection strategy can be optimised by gradient
-descent rather than by scanning.
+descent rather than by scanning -- and the Monte Carlo runs on a GPU.
 
 Conformance with the Java is a tested property, not a claim: each module is
 checked against reference values generated from RADDOSE-3D itself, and the
@@ -24,28 +24,54 @@ achieved agreement is recorded rather than merely asserted.
 
 ## Installing
 
-pyRADDOSE-3D is not on PyPI yet. Clone it, then install it with uv or with
-conda:
+From PyPI, at one of three levels, each adding to the one before:
+
+| | install | size | for |
+|---|---|---|---|
+| 1. Core | `pip install pyRADDOSE-3D` | 110 MB | RADDOSE-3D's dose calculation: every MX input it accepts, photoelectron and fluorescence escape, MicroED, and its input and output files |
+| 2. Monte Carlo | `pip install "pyRADDOSE-3D[montecarlo]"` | 135 MB | adds the Monte Carlo, GOS and XFEL subprograms, with ELSEPA's electron tables, 25 MB, in a package of their own, `pyraddose-3d-elsepa` |
+| 3. PyTorch | `pip install "pyRADDOSE-3D[montecarlo,torch]"` | 0.75 GB on macOS; 5.5 GB on Linux | adds gradients, to optimise a strategy, and the Monte Carlo on a GPU |
+
+The sizes are of everything installed, dependencies included, Python not;
+most of the core's is SciPy and NumPy. PyTorch is the rest of level 3, and on
+Linux it brings NVIDIA's CUDA libraries. `[torch]` alone gives gradients
+without the Monte Carlo, and `[plot]` adds matplotlib, 58 MB, to draw the dose
+in 3D.
+
+Then, from Python:
+
+```python
+from pyraddose_3d.models.experiment import Experiment
+from pyraddose_3d.outputs import summary_text, write_outputs
+from pyraddose_3d.solve import simulate
+
+experiment = Experiment.from_file("MyInput.txt")  # RADDOSE-3D's input, or YAML
+simulation = simulate(experiment, record_images=True)
+print(summary_text(simulation))
+write_outputs(simulation)  # output-Summary.txt, output-DoseState.csv, ...
+```
+
+The run scripts, the example inputs and the notebooks are in the repository:
+to use them, install from a clone.
+
+### From a clone, with uv
 
 ```sh
 git clone https://github.com/GarmanGroup/pyRADDOSE-3D.git
 cd pyRADDOSE-3D
 ```
 
-### With uv
-
 [uv](https://docs.astral.sh/uv/getting-started/installation/) makes a virtual
-environment in the clone, `.venv`, and installs into it:
+environment in the clone, `.venv`, and installs into it, at the same levels:
 
 ```sh
 uv sync --no-dev --extra montecarlo
 ```
 
-`--extra montecarlo` adds ELSEPA's electron tables, which the Monte Carlo, GOS
-and XFEL subprograms read: one data package, `packages/elsepa`, 25 MB, of
-which 2.3 MB is up to 20 keV and 23 MB above it. Add `--extra plot` to draw the dose in 3D, and
-`--extra torch` for gradients. Plain `uv sync`
-installs the development tools as well (see [Development](#development)).
+`--extra montecarlo` adds ELSEPA's electron tables, from `packages/elsepa`;
+add `--extra torch` for PyTorch, and `--extra plot` to draw the dose in 3D.
+Plain `uv sync` installs the development tools as well (see
+[Development](#development)).
 
 Then activate it, and run:
 
@@ -61,9 +87,9 @@ development tools unless given `--no-dev`. To open the example notebooks:
 uv run --no-dev --group notebooks --with jupyterlab jupyter lab docs/examples
 ```
 
-### With conda
+### From a clone, with conda
 
-[`environment.yml`](environment.yml) makes a conda environment,
+[`environment.yml`](https://github.com/GarmanGroup/pyRADDOSE-3D/blob/main/environment.yml) makes a conda environment,
 `pyraddose-3d`, with the dependencies from conda-forge, the package installed
 from the clone (editable, so a `git pull` updates it), the ELSEPA tables, and
 JupyterLab and Matplotlib for the example notebooks and the dose contours:
@@ -81,7 +107,7 @@ For gradients, add PyTorch: `conda install -n pyraddose-3d -c conda-forge pytorc
 Existing RADDOSE-3D input files are read unchanged, and the output files are
 written with RADDOSE-3D's names and formats, so the port can stand in for the
 Java in an existing pipeline. Give
-[`programs/dose/run_dose.py`](programs/dose/run_dose.py) an input file, as you
+[`programs/dose/run_dose.py`](https://github.com/GarmanGroup/pyRADDOSE-3D/blob/main/programs/dose/run_dose.py) an input file, as you
 would give one to RADDOSE-3D:
 
 ```sh
@@ -90,18 +116,8 @@ python programs/dose/run_dose.py MyInput.txt
 
 It prints the summary RADDOSE-3D prints and writes its files,
 `output-Summary.txt`, `output-DoseState.csv` and the rest, to the current
-directory; its other settings are at the top of the script. Or, from Python:
-
-```python
-from pyraddose_3d.models.experiment import Experiment
-from pyraddose_3d.outputs import summary_text, write_outputs
-from pyraddose_3d.solve import simulate
-
-experiment = Experiment.from_file("MyInput.txt")  # or a .yaml configuration
-simulation = simulate(experiment, record_images=True)
-print(summary_text(simulation))
-write_outputs(simulation)  # output-Summary.txt, output-DoseState.csv, ...
-```
+directory; its other settings are at the top of the script. Or from Python,
+as under [Installing](#installing).
 
 To draw the dose as RADDOSE-3D's `DoseState.R` does, as surfaces where it
 crosses 0.1, 20 and 30 MGy, but with matplotlib rather than R:
@@ -113,7 +129,7 @@ python programs/dose/plot_dose_contours.py output-DoseState.csv
 It saves five views as PNG files and opens a window in which the contours can
 be turned with the mouse; `pyraddose_3d.plotting` draws them from Python.
 
-[`docs/examples/inputs`](docs/examples/inputs) holds example inputs, ready to
+[`docs/examples/inputs`](https://github.com/GarmanGroup/pyRADDOSE-3D/tree/main/docs/examples/inputs) holds example inputs, ready to
 run: RADDOSE-3D's insulin and MicroED examples, each as a RADDOSE-3D input file
 and as a YAML configuration. The notebooks beside them start by running one,
 then walk through crystals and beams, composition, decay models, gradients,
@@ -230,3 +246,9 @@ Lint files:
 ```sh
 uv run pre-commit run --all-files
 ```
+
+Release the core by pushing a tag, `v` and its version: CI builds it, takes
+the version from the tag, publishes it to PyPI and makes a GitHub release.
+The ELSEPA tables are released apart, rarely, as their own package: raise its
+version in `packages/elsepa/pyproject.toml`, then run the *Release ELSEPA
+tables* workflow from the Actions tab.

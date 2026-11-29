@@ -27,27 +27,36 @@ strategy can be optimised by gradient descent rather than by scanning.
 
 ## Installing
 
-pyRADDOSE-3D is not on PyPI yet. Clone it, and install it with
-[uv](https://docs.astral.sh/uv/getting-started/installation/):
+From PyPI, at one of three levels, each adding to the one before:
+
+| | install | size | for |
+|---|---|---|---|
+| 1. Core | `pip install pyRADDOSE-3D` | 110 MB | RADDOSE-3D's dose calculation: every MX input it accepts, escape, MicroED, and its input and output files |
+| 2. Monte Carlo | `pip install "pyRADDOSE-3D[montecarlo]"` | 135 MB | adds the Monte Carlo, GOS and XFEL subprograms, with ELSEPA's electron tables (`pyraddose-3d-elsepa`, 25 MB) |
+| 3. PyTorch | `pip install "pyRADDOSE-3D[montecarlo,torch]"` | 0.75 GB on macOS; 5.5 GB on Linux | adds gradients, to optimise a strategy, and the Monte Carlo on a GPU |
+
+The sizes include every dependency; on Linux PyTorch brings NVIDIA's CUDA
+libraries. `[plot]` adds matplotlib, 58 MB, to draw the dose.
+
+The run scripts, the example inputs and these notebooks are in the
+repository. To use them, install from a clone, with
+[uv](https://docs.astral.sh/uv/getting-started/installation/), at the same
+levels:
 
 ```bash
 git clone https://github.com/GarmanGroup/pyRADDOSE-3D.git
 cd pyRADDOSE-3D
-uv sync --no-dev --extra montecarlo    # add --extra plot --extra torch
+uv sync --no-dev --extra montecarlo    # add --extra torch --extra plot
 source .venv/bin/activate              # .venv\Scripts\activate on Windows
 ```
 
-or with conda, from the clone's `environment.yml`:
+or with conda, from the clone's `environment.yml`, which includes the ELSEPA
+tables and matplotlib:
 
 ```bash
 conda env create -f environment.yml
 conda activate pyraddose-3d
 ```
-
-`--extra montecarlo`, and the conda environment, include ELSEPA's electron
-tables, which only the Monte Carlo, GOS and XFEL subprograms read; `--extra
-plot`, and the conda environment, matplotlib, to draw the dose; and `--extra
-torch` PyTorch, for gradients.
 
 ## A first run
 
