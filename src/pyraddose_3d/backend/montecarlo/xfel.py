@@ -202,7 +202,7 @@ class TimedSink:
         flat, layer = self._voxels(points, owner)
         xp.add.at(self.tallies.resolved, flat, energy)
         bins = xp.maximum(xp.trunc(time / self.pulse.bin), 0)
-        kept = bins * self.pulse.bin < self.pulse.cutoff[layer]
+        kept = xp.flatnonzero(bins * self.pulse.bin < self.pulse.cutoff[layer])
         xp.add.at(self.tallies.resolved_cut, flat[kept], energy[kept])
 
     def ionise(
@@ -219,10 +219,11 @@ class TimedSink:
         xp = namespace(count)
         kept = time < self.pulse.cutoff[self._layer(points, owner)]
         run = self.run[owner]
-        xp.add.at(self.tallies.ionisations, run[kept], count[kept])
         known = kept & (element >= 0)
+        exposed = xp.flatnonzero(known & self.beam.exposes(points[:, 0], points[:, 1]))
+        kept, known = xp.flatnonzero(kept), xp.flatnonzero(known)
+        xp.add.at(self.tallies.ionisations, run[kept], count[kept])
         xp.add.at(self.tallies.element_ions, (run[known], element[known]), count[known])
-        exposed = known & self.beam.exposes(points[:, 0], points[:, 1])
         xp.add.at(
             self.tallies.element_ions_exposed,
             (run[exposed], element[exposed]),

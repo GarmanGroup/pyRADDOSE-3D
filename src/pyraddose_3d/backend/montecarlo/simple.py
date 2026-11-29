@@ -298,6 +298,10 @@ class _Grid:
     size: tuple[int, int, int]
     pixels_per_micron: float
 
+    def __post_init__(self) -> None:
+        #: The last voxel's indices, which ``flat`` clamps to.
+        self.last = np.asarray(self.size) - 1
+
     @property
     def voxels(self) -> int:
         """How many."""
@@ -309,7 +313,7 @@ class _Grid:
         """``convertToPixelCoordinates``, as an index into run-by-voxel tallies."""
         xp = namespace(points)
         ijk = voxel_indices(points, placement, self.minimum, self.pixels_per_micron)
-        ijk = xp.minimum(ijk, xp.asarray(self.size) - 1)
+        ijk = xp.minimum(ijk, on(xp, self.last))
         nx, ny, nz = self.size
         return ((run * nx + ijk[:, 0]) * ny + ijk[:, 1]) * nz + ijk[:, 2]
 
@@ -393,8 +397,9 @@ class _GOSSink:
         run = self.run[owner]
         xp.add.at(self.tallies.ionisations, run, count)
         known = element >= 0
+        exposed = xp.flatnonzero(known & self.beam.exposes(points[:, 0], points[:, 1]))
+        known = xp.flatnonzero(known)
         xp.add.at(self.tallies.element_ions, (run[known], element[known]), count[known])
-        exposed = known & self.beam.exposes(points[:, 0], points[:, 1])
         xp.add.at(
             self.tallies.element_ions_exposed,
             (run[exposed], element[exposed]),

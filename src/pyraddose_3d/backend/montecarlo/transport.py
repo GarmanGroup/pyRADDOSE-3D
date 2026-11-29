@@ -252,7 +252,8 @@ def track(
     if len(low):
         there = low[crystal_has(previous[low], which[low])]
         deposit(previous[there], which[there], energy[there], True)
-    keep = energy >= STOPPED_KEV
+    # Indices, found once: on a GPU, each boolean index waits for it.
+    keep = xp.flatnonzero(energy >= STOPPED_KEV)
     which, previous, direction, energy, outside, box = (
         which[keep], previous[keep], direction[keep], energy[keep],
         outside[keep], box[keep],
@@ -320,7 +321,8 @@ def track(
         lost = to_edge * power[b]
         energy[b] -= lost
         there = crystal_has(previous[b], which[b])
-        deposit(previous[b[there]], which[b[there]], lost[there], False)
+        inner = xp.flatnonzero(there)
+        deposit(previous[b[inner]], which[b[inner]], lost[inner], False)
         wandering = ~within & outside & ~finished
         if media.surrounding is None:
             exits[b] = True
@@ -365,7 +367,7 @@ def track(
             deposit(previous[there], which[there], energy[there], False)
             finished[stopped] = True
 
-        keep = ~finished & ~exits
+        keep = xp.flatnonzero(~finished & ~exits)
         which, previous, direction, energy, outside, box, step = (
             which[keep], previous[keep], direction[keep], energy[keep],
             outside[keep], box[keep], step[keep],

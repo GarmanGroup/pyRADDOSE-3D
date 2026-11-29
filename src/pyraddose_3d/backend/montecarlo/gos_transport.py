@@ -93,6 +93,7 @@ _UPDATE_ABOVE = 0.5
 _RELAXING = frozenset(
     (6, 7, 8, 11, 12, 14, 15, 16, 17, 19, 20, 25, 26, 27, 28, 29, 30, 33, 34)
 )
+_RELAXING_Z = np.array(sorted(_RELAXING))
 #: Columns the binding-energy table is padded to: vacancies past M5 bind
 #: nothing, as ``getShellBindingEnergy``'s switch gives.
 _SHELL_COLUMNS = 20
@@ -297,7 +298,8 @@ def _first_above(cumulative: np.ndarray, uniform: np.ndarray) -> np.ndarray:
 
 def _relaxes(z: np.ndarray, shell: np.ndarray) -> np.ndarray:
     """``produceAugerElectron``'s test: which vacancies the tables relax."""
-    return namespace(z).isin(z, list(_RELAXING)) & (
+    xp = namespace(z)
+    return xp.isin(z, on(xp, _RELAXING_Z)) & (
         (shell == 0)
         | ((shell < 2) & (z == 11))
         | ((shell < 3) & (z == 12))
@@ -567,8 +569,13 @@ class _Electrons:
         return len(self.energy)
 
     def take(self, keep: np.ndarray) -> _Electrons:
+        """The electrons ``keep`` marks.
+
+        Found once, not field by field: on a GPU each search waits for it.
+        """
+        index = namespace(keep).flatnonzero(keep)
         return _Electrons(
-            **{name: getattr(self, name)[keep] for name in self.__dataclass_fields__}
+            **{name: getattr(self, name)[index] for name in self.__dataclass_fields__}
         )
 
     def extend(
@@ -701,7 +708,7 @@ def _low_energy_ions(
     if not crystal.plasma > 0:
         return
     count = xp.astype(energy / crystal.plasma, xp.int64)
-    some = count > 0
+    some = xp.flatnonzero(count > 0)
     chosen, energy, points, count = (
         chosen[some],
         energy[some],

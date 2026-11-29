@@ -206,6 +206,10 @@ class _TorchLinalg:
         return self._xp.torch.linalg.norm(self._xp.asarray(a), dim=axis)
 
 
+#: The dtype NumPy gives each kind of Python number.
+_SCALAR_DTYPES = {bool: np.bool_, int: np.int64, float: np.float64}
+
+
 class TorchNamespace:
     """NumPy's functions, as the Monte Carlo calls them, on one torch device.
 
@@ -227,6 +231,7 @@ class TorchNamespace:
         self.pi = math.pi
         self.add = _TorchAdd(self)
         self.linalg = _TorchLinalg(self)
+        self._dtypes: dict[Any, Any] = {}
 
     def __repr__(self) -> str:
         return f"TorchNamespace({str(self.device)!r})"
@@ -237,7 +242,11 @@ class TorchNamespace:
         """A NumPy or Python dtype as torch's; torch's as it is."""
         if dtype is None or isinstance(dtype, self.torch.dtype):
             return dtype
-        return self.torch.from_numpy(np.empty(0, dtype=np.dtype(dtype))).dtype
+        found = self._dtypes.get(dtype)
+        if found is None:
+            found = self.torch.from_numpy(np.empty(0, dtype=np.dtype(dtype))).dtype
+            self._dtypes[dtype] = found
+        return found
 
     def _numpy_dtype(self, dtype: Any) -> Any:
         if isinstance(dtype, self.torch.dtype):
@@ -247,6 +256,8 @@ class TorchNamespace:
     def asarray(self, x: Any, dtype: Any = None) -> Any:
         """On the device, as a tensor: NumPy's dtype for anything not one."""
         if is_torch(x):
+            if dtype is None and x.device == self.device:
+                return x
             return x.to(device=self.device, dtype=self._dtype(dtype) or x.dtype)
         if isinstance(x, list | tuple) and any(is_torch(item) for item in x):
             return self.stack([self.asarray(item, dtype) for item in x])
@@ -288,7 +299,7 @@ class TorchNamespace:
 
     def full(self, shape: Any, value: Any, dtype: Any = None) -> Any:
         if dtype is None:
-            dtype = np.asarray(value).dtype
+            dtype = _SCALAR_DTYPES.get(type(value)) or np.asarray(value).dtype
         return self.torch.full(
             (shape,) if isinstance(shape, int) else shape,
             value,
